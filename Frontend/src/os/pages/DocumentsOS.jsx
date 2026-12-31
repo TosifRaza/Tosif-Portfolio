@@ -320,7 +320,7 @@ export default function DocumentsOS() {
       )}
 
       {/* Sleek underline category tabs (above search toolbar) */}
-      <div className="border-b border-border/80 -mt-1 overflow-x-auto overflow-y-hidden">
+      <div className="border-b border-border/80 -mt-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1 min-w-max" role="tablist" aria-label="Document categories">
           {['All', ...categories].map((cat) => {
             const count = cat === 'All' ? summary.totalCount : (summary.categoryCounts?.[cat] || 0);
@@ -444,69 +444,117 @@ export default function DocumentsOS() {
                   ? new Date(doc.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
                   : '';
 
+                const mobileLabel = (Array.isArray(doc.tags) && doc.tags[0]) ? doc.tags[0] : doc.title;
+
                 return (
                   <div
                     key={doc._id}
-                    className={`group px-4 py-3 hover:bg-muted/20 transition-colors flex flex-col lg:grid ${ROW_GRID} lg:items-center gap-2.5 lg:gap-3`}
+                    className="group px-4 py-3 hover:bg-muted/20 transition-colors"
                   >
-                    <span className="hidden lg:block mono text-xs text-muted-foreground/80 tabular-nums">
-                      {index + 1}
-                    </span>
-
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="lg:hidden mono text-xs text-muted-foreground/80 tabular-nums w-5 flex-shrink-0">
-                        {index + 1}.
-                      </span>
-                      <div
-                        className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0"
-                        style={{ background: `${meta.color}14`, border: `1px solid ${meta.color}28` }}
-                      >
-                        <Icon size={15} style={{ color: meta.color }} />
+                    {/* Mobile compact single-line row: tag + type + download/eye/edit icons */}
+                    <div className="flex lg:hidden items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <span className="text-[13px] font-medium text-foreground truncate" title={mobileLabel}>
+                          {mobileLabel}
+                        </span>
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[9px] mono font-medium flex-shrink-0"
+                          style={{ color: meta.color, background: `${meta.color}14` }}
+                        >
+                          {meta.label}
+                        </span>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-[13px] font-medium text-foreground truncate" title={doc.title}>
-                            {doc.title}
-                          </span>
-                          <span
-                            className="px-1.5 py-0.5 rounded text-[9px] mono font-medium flex-shrink-0"
-                            style={{ color: meta.color, background: `${meta.color}14` }}
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === `dl-${doc._id}`}
+                          onClick={() => handleDownload(doc)}
+                          className="p-2 rounded-md border border-primary/25 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground transition-colors disabled:opacity-50"
+                          title="Download"
+                          aria-label="Download document"
+                        >
+                          {busyId === `dl-${doc._id}` ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                        </button>
+                        {canPreview && (
+                          <button
+                            type="button"
+                            disabled={busyId === `pv-${doc._id}`}
+                            onClick={() => handlePreview(doc)}
+                            className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-50"
+                            title="Preview"
+                            aria-label="Preview document"
                           >
-                            {meta.label}
-                          </span>
-                          {doc.encrypted && (
-                            <ShieldCheck
-                              size={12}
-                              className="text-emerald-500 flex-shrink-0"
-                              title="Encrypted with AES-256-GCM"
-                              aria-label="Encrypted"
-                            />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground min-w-0 mt-0.5">
-                          <span className="truncate" title={doc.originalName}>
-                            {doc.originalName}
-                          </span>
-                          {Array.isArray(doc.tags) && doc.tags.length > 0 && (
-                            <span className="hidden xl:inline-flex items-center gap-1 flex-shrink-0">
-                              {doc.tags.slice(0, 3).map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="px-1.5 py-px rounded bg-muted/40 border border-border/60 text-[9px] mono text-muted-foreground"
-                                >
-                                  #{tag}
-                                </span>
-                              ))}
-                              {doc.tags.length > 3 && (
-                                <span className="text-[9px] mono opacity-70">+{doc.tags.length - 3}</span>
-                              )}
-                            </span>
-                          )}
-                        </div>
+                            {busyId === `pv-${doc._id}` ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEdit(doc)}
+                          className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                          title="Edit details"
+                          aria-label="Edit document details"
+                        >
+                          <Pencil size={13} />
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 lg:contents text-[11px] pl-8 lg:pl-0">
+                    {/* Desktop 6-column table row */}
+                    <div className={`hidden lg:grid ${ROW_GRID} items-center gap-3`}>
+                      <span className="mono text-xs text-muted-foreground/80 tabular-nums">
+                        {index + 1}
+                      </span>
+
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0"
+                          style={{ background: `${meta.color}14`, border: `1px solid ${meta.color}28` }}
+                        >
+                          <Icon size={15} style={{ color: meta.color }} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[13px] font-medium text-foreground truncate" title={doc.title}>
+                              {doc.title}
+                            </span>
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[9px] mono font-medium flex-shrink-0"
+                              style={{ color: meta.color, background: `${meta.color}14` }}
+                            >
+                              {meta.label}
+                            </span>
+                            {doc.encrypted && (
+                              <ShieldCheck
+                                size={12}
+                                className="text-emerald-500 flex-shrink-0"
+                                title="Encrypted with AES-256-GCM"
+                                aria-label="Encrypted"
+                              />
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground min-w-0 mt-0.5">
+                            <span className="truncate" title={doc.originalName}>
+                              {doc.originalName}
+                            </span>
+                            {Array.isArray(doc.tags) && doc.tags.length > 0 && (
+                              <span className="hidden xl:inline-flex items-center gap-1 flex-shrink-0">
+                                {doc.tags.slice(0, 3).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="px-1.5 py-px rounded bg-muted/40 border border-border/60 text-[9px] mono text-muted-foreground"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                                {doc.tags.length > 3 && (
+                                  <span className="text-[9px] mono opacity-70">+{doc.tags.length - 3}</span>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
                       <div>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-muted/40 border border-border/70 text-[11px] text-foreground/80">
                           {doc.category}
@@ -518,41 +566,41 @@ export default function DocumentsOS() {
                       <span className="mono text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
                         {uploadedDate}
                       </span>
-                    </div>
 
-                    <div className="flex items-center lg:justify-end gap-1 pl-8 lg:pl-0 flex-shrink-0">
-                      <button
-                        type="button"
-                        disabled={busyId === `dl-${doc._id}`}
-                        onClick={() => handleDownload(doc)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-primary/25 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-[11px] font-medium transition-colors disabled:opacity-50"
-                        title="Download"
-                      >
-                        {busyId === `dl-${doc._id}` ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
-                        <span>Download</span>
-                      </button>
-                      {canPreview && (
+                      <div className="flex items-center justify-end gap-1 flex-shrink-0">
                         <button
                           type="button"
-                          disabled={busyId === `pv-${doc._id}`}
-                          onClick={() => handlePreview(doc)}
-                          className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-50"
-                          title="Preview"
-                          aria-label="Preview document"
+                          disabled={busyId === `dl-${doc._id}`}
+                          onClick={() => handleDownload(doc)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-primary/25 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-[11px] font-medium transition-colors disabled:opacity-50"
+                          title="Download"
                         >
-                          {busyId === `pv-${doc._id}` ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}
+                          {busyId === `dl-${doc._id}` ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                          <span>Download</span>
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => openEdit(doc)}
-                        className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                        title="Edit details"
-                        aria-label="Edit document details"
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <DeleteButton onConfirm={() => handleDelete(doc._id)} />
+                        {canPreview && (
+                          <button
+                            type="button"
+                            disabled={busyId === `pv-${doc._id}`}
+                            onClick={() => handlePreview(doc)}
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-50"
+                            title="Preview"
+                            aria-label="Preview document"
+                          >
+                            {busyId === `pv-${doc._id}` ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEdit(doc)}
+                          className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                          title="Edit details"
+                          aria-label="Edit document details"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <DeleteButton onConfirm={() => handleDelete(doc._id)} />
+                      </div>
                     </div>
                   </div>
                 );
@@ -720,14 +768,23 @@ export default function DocumentsOS() {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setEditDoc(null)} className={btnGhost} disabled={savingEdit}>
-                Cancel
-              </button>
-              <button type="submit" className={btnPrimary} disabled={savingEdit}>
-                {savingEdit ? <Loader2 size={13} className="animate-spin" /> : null}
-                Save Changes
-              </button>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <DeleteButton
+                onConfirm={async () => {
+                  const id = editDoc._id;
+                  setEditDoc(null);
+                  await handleDelete(id);
+                }}
+              />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditDoc(null)} className={btnGhost} disabled={savingEdit}>
+                  Cancel
+                </button>
+                <button type="submit" className={btnPrimary} disabled={savingEdit}>
+                  {savingEdit ? <Loader2 size={13} className="animate-spin" /> : null}
+                  Save Changes
+                </button>
+              </div>
             </div>
           </form>
         </Modal>
