@@ -5,6 +5,7 @@ import {
   SlidersHorizontal, Check,
 } from 'lucide-react';
 import { osApi } from '../osApi.js';
+import { consumeSharedFile } from '../utils/sharedFileStore.js';
 import {
   Modal, Field, EmptyState, Spinner, ErrorState,
   DeleteButton, inputCls, btnPrimary, btnGhost,
@@ -100,6 +101,7 @@ export default function DocumentsOS() {
   const previewUrlRef = useRef(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef(null);
+  const sharedCheckedRef = useRef(false);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -130,6 +132,33 @@ export default function DocumentsOS() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    if (sharedCheckedRef.current) return;
+    sharedCheckedRef.current = true;
+    consumeSharedFile().then((payload) => {
+      if (!payload?.file) return;
+      const file = payload.file;
+      setUploadError('');
+      if (file.size > MAX_SIZE_BYTES) {
+        setUploadFile(null);
+        setUploadError('Shared file exceeds the 50 MB limit.');
+      } else {
+        setUploadFile(file);
+        setUploadForm({
+          title: payload.title || titleFromFile(file.name),
+          category: 'Personal',
+          tags: '',
+          notes: payload.text || '',
+        });
+      }
+      setUploadOpen(true);
+      if (window.location.search.includes('shared=')) {
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
