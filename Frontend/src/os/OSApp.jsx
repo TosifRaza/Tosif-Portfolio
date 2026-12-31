@@ -104,8 +104,8 @@ function OSShell({ children }) {
       {/* Main */}
       <div className="flex-1 min-w-0">
         {/* Mobile top bar */}
-        <div className="lg:hidden sticky top-0 z-40 h-14 bg-card/95 backdrop-blur-xl border-b border-border flex items-center justify-between px-4">
-          <div className="flex items-center gap-3">
+        <div className="lg:hidden sticky top-0 z-40 h-12 bg-card/95 backdrop-blur-xl border-b border-border flex items-center justify-between px-3">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={() => {
                 if (window.history.length > 1) {
@@ -117,27 +117,27 @@ function OSShell({ children }) {
               className="p-1 -ml-1 text-foreground/80 hover:text-foreground transition-colors"
               aria-label="Back"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={18} />
             </button>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center shadow-xs">
-                <Zap size={16} className="text-white fill-white" />
+              <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center shadow-xs">
+                <Zap size={14} className="text-white fill-white" />
               </div>
-              <span className="text-base font-bold text-foreground tracking-tight" style={{ fontFamily: 'Inter, system-ui' }}>
+              <span className="text-sm font-bold text-foreground tracking-tight" style={{ fontFamily: 'Inter, system-ui' }}>
                 TOSIF OS
               </span>
             </div>
           </div>
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card border border-border text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/50 transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 transition-colors"
           >
-            <Menu size={14} />
+            <Menu size={13} />
             <span>{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
         </div>
         {menuOpen && (
-          <div className="lg:hidden sticky top-14 z-40 bg-card border-b border-border p-3 grid grid-cols-2 gap-1.5">
+          <div className="lg:hidden sticky top-12 z-40 bg-card border-b border-border p-3 grid grid-cols-2 gap-1.5">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}
@@ -156,7 +156,7 @@ function OSShell({ children }) {
             </button>
           </div>
         )}
-        <main className="p-4 sm:p-6 lg:p-8 xl:p-10 w-full min-w-0">{children}</main>
+        <main className="px-3 py-3 sm:p-6 lg:p-8 xl:p-10 w-full min-w-0">{children}</main>
       </div>
     </div>
   );

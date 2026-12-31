@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import {
   FolderOpen, Upload, Search, Download, Eye, Pencil, FileText, FileImage,
   FileSpreadsheet, FileArchive, FileCode2, File, Loader2, X, ShieldCheck,
+  SlidersHorizontal, Check,
 } from 'lucide-react';
 import { osApi } from '../osApi.js';
 import {
@@ -97,6 +98,8 @@ export default function DocumentsOS() {
   const [busyId, setBusyId] = useState(null);
   const [preview, setPreview] = useState(null); // { doc, url, contentType }
   const previewUrlRef = useRef(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef(null);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -133,6 +136,22 @@ export default function DocumentsOS() {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!filterOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (filterRef.current && !filterRef.current.contains(e.target)) setFilterOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setFilterOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [filterOpen]);
 
   const pickFile = (file) => {
     setUploadError('');
@@ -272,23 +291,13 @@ export default function DocumentsOS() {
     }
   };
 
-  const hasFilters = activeCategory !== 'All' || query.trim().length > 0;
-  const countLabel = `${summary.totalCount} ${summary.totalCount === 1 ? 'document' : 'documents'}`;
-
   return (
-    <div className="space-y-5">
-      {/* Minimal header — zero redundant stat cards */}
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-baseline gap-3 min-w-0">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate" style={{ fontFamily: 'Inter, system-ui' }}>
-            Documents Vault
-          </h1>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground mono tabular-nums whitespace-nowrap">
-            <span>{countLabel}</span>
-            <span className="opacity-40">·</span>
-            <span>{formatBytes(summary.totalSize)}</span>
-          </span>
-        </div>
+    <div className="space-y-3">
+      {/* Ultra-slim header */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground truncate" style={{ fontFamily: 'Inter, system-ui' }}>
+          Documents
+        </h1>
         <button
           type="button"
           onClick={() => {
@@ -297,21 +306,15 @@ export default function DocumentsOS() {
             setUploadError('');
             setUploadOpen(true);
           }}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity flex-shrink-0 shadow-xs"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity flex-shrink-0"
         >
-          <Upload size={14} /> Upload Document
+          <Upload size={13} />
+          <span>Upload</span>
         </button>
       </div>
 
-      {/* Mobile compact summary */}
-      <div className="sm:hidden flex items-center gap-2 text-[11px] text-muted-foreground mono tabular-nums -mt-3">
-        <span>{countLabel}</span>
-        <span className="opacity-40">·</span>
-        <span>{formatBytes(summary.totalSize)}</span>
-      </div>
-
       {actionError && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-400 flex items-center justify-between gap-3">
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400 flex items-center justify-between gap-3">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError('')} aria-label="Dismiss error" className="text-red-400 hover:text-red-300">
             <X size={14} />
@@ -319,74 +322,106 @@ export default function DocumentsOS() {
         </div>
       )}
 
-      {/* Sleek underline category tabs (above search toolbar) */}
-      <div className="border-b border-border/80 -mt-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex items-center gap-1 min-w-max" role="tablist" aria-label="Document categories">
-          {['All', ...categories].map((cat) => {
-            const count = cat === 'All' ? summary.totalCount : (summary.categoryCounts?.[cat] || 0);
-            const active = activeCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveCategory(cat)}
-                className={`relative px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 border-b-2 ${
-                  active
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                }`}
-              >
-                <span>{cat === 'All' ? 'All Documents' : `${cat} Documents`}</span>
-                {count > 0 && (
-                  <span
-                    className={`px-1.5 py-px rounded-full text-[10px] mono tabular-nums ${
-                      active
-                        ? 'bg-primary/15 text-primary'
-                        : 'bg-muted/60 text-muted-foreground'
+      {/* Compact search + professional Filter popover */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+          <input
+            id="documents-search"
+            name="documents-search"
+            type="search"
+            aria-label="Search documents"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={activeCategory === 'All' ? 'Search documents…' : `Search in ${activeCategory}…`}
+            className="w-full h-9 pl-9 pr-3 rounded-lg bg-card/70 border border-border/80 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60 transition-colors"
+          />
+        </div>
+
+        <div className="relative flex-shrink-0" ref={filterRef}>
+          <button
+            type="button"
+            onClick={() => setFilterOpen((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={filterOpen}
+            className={`h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+              activeCategory !== 'All' || filterOpen
+                ? 'border-primary/40 bg-primary/10 text-primary'
+                : 'border-border/80 bg-card/70 text-foreground hover:bg-muted/50'
+            }`}
+          >
+            <SlidersHorizontal size={13} />
+            <span>{activeCategory === 'All' ? 'Filter' : activeCategory}</span>
+          </button>
+
+          {filterOpen && (
+            <div
+              role="menu"
+              aria-label="Filter by category"
+              className="absolute right-0 mt-1.5 w-52 rounded-xl border border-border bg-card shadow-xl py-1.5 z-50"
+            >
+              <div className="px-3 py-1 text-[10px] mono uppercase tracking-wider text-muted-foreground">
+                Category
+              </div>
+              {['All', ...categories].map((cat) => {
+                const count = cat === 'All' ? summary.totalCount : (summary.categoryCounts?.[cat] || 0);
+                const selected = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      setActiveCategory(cat);
+                      setFilterOpen(false);
+                    }}
+                    className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between transition-colors ${
+                      selected
+                        ? 'bg-primary/10 text-primary font-medium'
+                        : 'text-foreground hover:bg-muted/50'
                     }`}
                   >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                    <span className="inline-flex items-center gap-2">
+                      <Check size={12} className={selected ? 'opacity-100' : 'opacity-0'} />
+                      <span>{cat === 'All' ? 'All Documents' : cat}</span>
+                    </span>
+                    <span className={`text-[10px] mono tabular-nums ${selected ? 'text-primary' : 'text-muted-foreground'}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Single unified workspace surface */}
-      <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden">
-        {/* Integrated search bar */}
-        <div className="px-4 py-3 border-b border-border/70 flex items-center gap-2.5 bg-muted/10">
-          <div className="relative flex-1 min-w-0">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-            <input
-              id="documents-search"
-              name="documents-search"
-              type="search"
-              aria-label="Search documents"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder={
-                activeCategory === 'All'
-                  ? 'Search by title, file name, tag, or notes…'
-                  : `Search in ${activeCategory} Documents…`
-              }
-              className="w-full h-9 pl-9 pr-3 rounded-lg bg-background/60 border border-border/80 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60 transition-colors"
-            />
-          </div>
-          {hasFilters && (
+      {/* Show active filter chip only when filtering */}
+      {activeCategory !== 'All' && (
+        <div className="flex items-center gap-2 -mt-1">
+          <button
+            type="button"
+            onClick={() => setActiveCategory('All')}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-primary/30 bg-primary/10 text-primary text-[11px] font-medium hover:bg-primary/15 transition-colors"
+          >
+            <span>{activeCategory}</span>
+            <X size={11} />
+          </button>
+          {query.trim() && (
             <button
               type="button"
               onClick={() => { setSearchInput(''); setActiveCategory('All'); }}
-              className="h-9 px-3 rounded-lg border border-border/80 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors flex-shrink-0"
+              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
             >
-              Clear
+              Clear all
             </button>
           )}
         </div>
+      )}
+
+      {/* Clean document list container */}
+      <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden">
 
         {/* Table content */}
         {loading ? (
@@ -605,16 +640,6 @@ export default function DocumentsOS() {
                   </div>
                 );
               })}
-            </div>
-
-            <div className="px-4 py-2 border-t border-border/60 bg-muted/10 flex items-center justify-between text-[11px] text-muted-foreground">
-              <span className="mono tabular-nums">
-                Showing {items.length} of {summary.totalCount}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck size={12} className="text-emerald-500" />
-                <span>Private · Encrypted</span>
-              </span>
             </div>
           </>
         )}
