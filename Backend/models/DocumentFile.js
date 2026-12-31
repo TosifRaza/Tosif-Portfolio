@@ -1,14 +1,13 @@
 import mongoose from 'mongoose';
 
 export const DOCUMENT_CATEGORIES = [
+  'College',
+  'School',
+  'Office',
   'Identity',
-  'Education',
-  'Career',
-  'Finance',
-  'Legal',
-  'Medical',
   'Personal',
-  'Projects',
+  'Finance',
+  'Medical',
   'Other',
 ];
 

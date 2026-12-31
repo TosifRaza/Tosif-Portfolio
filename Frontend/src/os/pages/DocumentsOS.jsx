@@ -1,23 +1,22 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
   FolderOpen, Upload, Search, Download, Eye, Pencil, FileText, FileImage,
-  FileSpreadsheet, FileArchive, FileCode2, File, HardDrive, Layers, Loader2, X, ShieldCheck,
+  FileSpreadsheet, FileArchive, FileCode2, File, Loader2, X, ShieldCheck,
 } from 'lucide-react';
 import { osApi } from '../osApi.js';
 import {
-  Panel, StatCard, Modal, Field, Badge, EmptyState, Spinner, ErrorState,
+  Modal, Field, EmptyState, Spinner, ErrorState,
   DeleteButton, inputCls, btnPrimary, btnGhost,
 } from '../components/ui.jsx';
 
 const DEFAULT_CATEGORIES = [
+  'College',
+  'School',
+  'Office',
   'Identity',
-  'Education',
-  'Career',
-  'Finance',
-  'Legal',
-  'Medical',
   'Personal',
-  'Projects',
+  'Finance',
+  'Medical',
   'Other',
 ];
 
@@ -67,6 +66,8 @@ function titleFromFile(name) {
   const dot = name.lastIndexOf('.');
   return (dot > 0 ? name.slice(0, dot) : name).trim();
 }
+
+const ROW_GRID = 'lg:grid-cols-[44px_minmax(0,1fr)_120px_88px_112px_248px]';
 
 export default function DocumentsOS() {
   const [items, setItems] = useState([]);
@@ -271,18 +272,22 @@ export default function DocumentsOS() {
     }
   };
 
-  const activeCategoryCount = Object.keys(summary.categoryCounts || {}).length;
+  const hasFilters = activeCategory !== 'All' || query.trim().length > 0;
+  const countLabel = `${summary.totalCount} ${summary.totalCount === 1 ? 'document' : 'documents'}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground" style={{ fontFamily: 'Inter, system-ui' }}>
+    <div className="space-y-5">
+      {/* Minimal header — zero redundant stat cards */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-baseline gap-3 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate" style={{ fontFamily: 'Inter, system-ui' }}>
             Documents Vault
           </h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            Files are encrypted with AES-256-GCM before storage in your private MongoDB Atlas vault (PDF, images, Office docs, archives — up to 50 MB each).
-          </p>
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground mono tabular-nums whitespace-nowrap">
+            <span>{countLabel}</span>
+            <span className="opacity-40">·</span>
+            <span>{formatBytes(summary.totalSize)}</span>
+          </span>
         </div>
         <button
           type="button"
@@ -292,16 +297,17 @@ export default function DocumentsOS() {
             setUploadError('');
             setUploadOpen(true);
           }}
-          className={btnPrimary}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity flex-shrink-0 shadow-xs"
         >
           <Upload size={14} /> Upload Document
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard label="Total Documents" value={summary.totalCount} icon={FolderOpen} color="hsl(var(--primary))" />
-        <StatCard label="Storage Used" value={formatBytes(summary.totalSize)} icon={HardDrive} color="#06B6D4" />
-        <StatCard label="Categories Used" value={activeCategoryCount} icon={Layers} color="#10B981" />
+      {/* Mobile compact summary */}
+      <div className="sm:hidden flex items-center gap-2 text-[11px] text-muted-foreground mono tabular-nums -mt-3">
+        <span>{countLabel}</span>
+        <span className="opacity-40">·</span>
+        <span>{formatBytes(summary.totalSize)}</span>
       </div>
 
       {actionError && (
@@ -313,60 +319,99 @@ export default function DocumentsOS() {
         </div>
       )}
 
-      <Panel>
-        <div className="flex flex-col gap-3">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+      {/* Sleek underline category tabs (above search toolbar) */}
+      <div className="border-b border-border/80 -mt-1 overflow-x-auto overflow-y-hidden">
+        <div className="flex items-center gap-1 min-w-max" role="tablist" aria-label="Document categories">
+          {['All', ...categories].map((cat) => {
+            const count = cat === 'All' ? summary.totalCount : (summary.categoryCounts?.[cat] || 0);
+            const active = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveCategory(cat)}
+                className={`relative px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 border-b-2 ${
+                  active
+                    ? 'border-primary text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+                }`}
+              >
+                <span>{cat === 'All' ? 'All Documents' : `${cat} Documents`}</span>
+                {count > 0 && (
+                  <span
+                    className={`px-1.5 py-px rounded-full text-[10px] mono tabular-nums ${
+                      active
+                        ? 'bg-primary/15 text-primary'
+                        : 'bg-muted/60 text-muted-foreground'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Single unified workspace surface */}
+      <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden">
+        {/* Integrated search bar */}
+        <div className="px-4 py-3 border-b border-border/70 flex items-center gap-2.5 bg-muted/10">
+          <div className="relative flex-1 min-w-0">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <input
+              id="documents-search"
+              name="documents-search"
               type="search"
+              aria-label="Search documents"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by title, filename, extension, tag, or notes…"
-              className={`${inputCls} pl-9`}
+              placeholder={
+                activeCategory === 'All'
+                  ? 'Search by title, file name, tag, or notes…'
+                  : `Search in ${activeCategory} Documents…`
+              }
+              className="w-full h-9 pl-9 pr-3 rounded-lg bg-background/60 border border-border/80 text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60 transition-colors"
             />
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {['All', ...categories].map((cat) => {
-              const count = cat === 'All' ? summary.totalCount : (summary.categoryCounts?.[cat] || 0);
-              const active = activeCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] border transition-colors ${
-                    active
-                      ? 'bg-primary/15 text-primary border-primary/40 font-medium'
-                      : 'bg-muted/30 text-muted-foreground border-border hover:text-foreground hover:bg-muted/60'
-                  }`}
-                >
-                  {cat}
-                  <span className="ml-1.5 opacity-70 mono text-[10px]">{count}</span>
-                </button>
-              );
-            })}
-          </div>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => { setSearchInput(''); setActiveCategory('All'); }}
+              className="h-9 px-3 rounded-lg border border-border/80 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors flex-shrink-0"
+            >
+              Clear
+            </button>
+          )}
         </div>
-      </Panel>
 
-      {loading ? (
-        <Spinner label="Loading documents…" />
-      ) : error ? (
-        <ErrorState message={error} onRetry={loadDocuments} />
-      ) : items.length === 0 ? (
-        <Panel>
+        {/* Table content */}
+        {loading ? (
+          <Spinner label="Loading documents…" />
+        ) : error ? (
+          <div className="p-6">
+            <ErrorState message={error} onRetry={loadDocuments} />
+          </div>
+        ) : items.length === 0 ? (
           <EmptyState
             icon={FolderOpen}
-            title={summary.totalCount === 0 ? 'Your Documents Vault is empty' : 'No matching documents'}
+            title={summary.totalCount === 0 ? 'No documents yet' : 'No matching documents'}
             hint={
               summary.totalCount === 0
-                ? 'Upload IDs, certificates, resumes, contracts, receipts, or any other file so you can download it whenever needed.'
-                : 'Try clearing your search query or switching categories.'
+                ? 'Upload IDs, certificates, resumes, contracts, or any file to keep them safe and downloadable.'
+                : 'Try adjusting your search or category filter.'
             }
             action={
               summary.totalCount === 0 ? (
-                <button type="button" onClick={() => setUploadOpen(true)} className={btnPrimary}>
-                  <Upload size={14} /> Upload your first document
+                <button
+                  type="button"
+                  onClick={() => setUploadOpen(true)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity"
+                >
+                  <Upload size={14} /> Upload Document
                 </button>
               ) : (
                 <button
@@ -379,109 +424,153 @@ export default function DocumentsOS() {
               )
             }
           />
-        </Panel>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {items.map((doc) => {
-            const meta = fileMeta(doc);
-            const Icon = meta.icon;
-            const canPreview = PREVIEWABLE_MIMES.has(doc.mimeType);
-            const uploadedDate = doc.createdAt
-              ? new Date(doc.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-              : '';
+        ) : (
+          <>
+            <div className={`hidden lg:grid ${ROW_GRID} items-center gap-3 px-4 py-2.5 border-b border-border/60 bg-muted/15 text-[10px] mono uppercase tracking-wider text-muted-foreground`}>
+              <span>#</span>
+              <span>Name</span>
+              <span>Category</span>
+              <span>Size</span>
+              <span>Added</span>
+              <span className="text-right">Actions</span>
+            </div>
 
-            return (
-              <div key={doc._id} className="glass rounded-xl p-5 flex flex-col gap-3 border border-border/60 hover:border-primary/30 transition-colors">
-                <div className="flex items-start gap-3">
+            <div className="divide-y divide-border/50">
+              {items.map((doc, index) => {
+                const meta = fileMeta(doc);
+                const Icon = meta.icon;
+                const canPreview = PREVIEWABLE_MIMES.has(doc.mimeType);
+                const uploadedDate = doc.createdAt
+                  ? new Date(doc.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                  : '';
+
+                return (
                   <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: `${meta.color}15`, border: `1px solid ${meta.color}30` }}
+                    key={doc._id}
+                    className={`group px-4 py-3 hover:bg-muted/20 transition-colors flex flex-col lg:grid ${ROW_GRID} lg:items-center gap-2.5 lg:gap-3`}
                   >
-                    <Icon size={18} style={{ color: meta.color }} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-foreground truncate" title={doc.title}>
-                        {doc.title}
-                      </h3>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground truncate mt-0.5" title={doc.originalName}>
-                      {doc.originalName}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                      <Badge color={meta.color}>{meta.label}</Badge>
-                      <Badge color="hsl(var(--primary))">{doc.category}</Badge>
-                      {doc.encrypted && (
-                        <Badge color="#10B981">
-                          <span className="inline-flex items-center gap-1">
-                            <ShieldCheck size={9} /> AES-256
-                          </span>
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                    <span className="hidden lg:block mono text-xs text-muted-foreground/80 tabular-nums">
+                      {index + 1}
+                    </span>
 
-                {doc.notes && (
-                  <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{doc.notes}</p>
-                )}
-
-                {Array.isArray(doc.tags) && doc.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {doc.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2 py-0.5 rounded bg-muted/50 border border-border text-[10px] text-muted-foreground mono"
-                      >
-                        #{tag}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="lg:hidden mono text-xs text-muted-foreground/80 tabular-nums w-5 flex-shrink-0">
+                        {index + 1}.
                       </span>
-                    ))}
+                      <div
+                        className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0"
+                        style={{ background: `${meta.color}14`, border: `1px solid ${meta.color}28` }}
+                      >
+                        <Icon size={15} style={{ color: meta.color }} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[13px] font-medium text-foreground truncate" title={doc.title}>
+                            {doc.title}
+                          </span>
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[9px] mono font-medium flex-shrink-0"
+                            style={{ color: meta.color, background: `${meta.color}14` }}
+                          >
+                            {meta.label}
+                          </span>
+                          {doc.encrypted && (
+                            <ShieldCheck
+                              size={12}
+                              className="text-emerald-500 flex-shrink-0"
+                              title="Encrypted with AES-256-GCM"
+                              aria-label="Encrypted"
+                            />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground min-w-0 mt-0.5">
+                          <span className="truncate" title={doc.originalName}>
+                            {doc.originalName}
+                          </span>
+                          {Array.isArray(doc.tags) && doc.tags.length > 0 && (
+                            <span className="hidden xl:inline-flex items-center gap-1 flex-shrink-0">
+                              {doc.tags.slice(0, 3).map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="px-1.5 py-px rounded bg-muted/40 border border-border/60 text-[9px] mono text-muted-foreground"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
+                              {doc.tags.length > 3 && (
+                                <span className="text-[9px] mono opacity-70">+{doc.tags.length - 3}</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 lg:contents text-[11px] pl-8 lg:pl-0">
+                      <div>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-muted/40 border border-border/70 text-[11px] text-foreground/80">
+                          {doc.category}
+                        </span>
+                      </div>
+                      <span className="mono text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                        {formatBytes(doc.size)}
+                      </span>
+                      <span className="mono text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                        {uploadedDate}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center lg:justify-end gap-1 pl-8 lg:pl-0 flex-shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === `dl-${doc._id}`}
+                        onClick={() => handleDownload(doc)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-primary/25 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-[11px] font-medium transition-colors disabled:opacity-50"
+                        title="Download"
+                      >
+                        {busyId === `dl-${doc._id}` ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                        <span>Download</span>
+                      </button>
+                      {canPreview && (
+                        <button
+                          type="button"
+                          disabled={busyId === `pv-${doc._id}`}
+                          onClick={() => handlePreview(doc)}
+                          className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-50"
+                          title="Preview"
+                          aria-label="Preview document"
+                        >
+                          {busyId === `pv-${doc._id}` ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEdit(doc)}
+                        className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                        title="Edit details"
+                        aria-label="Edit document details"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <DeleteButton onConfirm={() => handleDelete(doc._id)} />
+                    </div>
                   </div>
-                )}
+                );
+              })}
+            </div>
 
-                <div className="mt-auto pt-3 border-t border-border/70 flex items-center justify-between gap-2 text-[10px] mono text-muted-foreground">
-                  <span>{formatBytes(doc.size)}</span>
-                  <span>{uploadedDate}</span>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    disabled={busyId === `dl-${doc._id}`}
-                    onClick={() => handleDownload(doc)}
-                    className={`${btnPrimary} py-1.5 px-3 flex-1 justify-center`}
-                  >
-                    {busyId === `dl-${doc._id}` ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
-                    Download
-                  </button>
-                  {canPreview && (
-                    <button
-                      type="button"
-                      disabled={busyId === `pv-${doc._id}`}
-                      onClick={() => handlePreview(doc)}
-                      className={`${btnGhost} py-1.5 px-2.5`}
-                      title="Preview"
-                      aria-label="Preview document"
-                    >
-                      {busyId === `pv-${doc._id}` ? <Loader2 size={13} className="animate-spin" /> : <Eye size={13} />}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openEdit(doc)}
-                    className={`${btnGhost} py-1.5 px-2.5`}
-                    title="Edit details"
-                    aria-label="Edit document details"
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <DeleteButton onConfirm={() => handleDelete(doc._id)} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+            <div className="px-4 py-2 border-t border-border/60 bg-muted/10 flex items-center justify-between text-[11px] text-muted-foreground">
+              <span className="mono tabular-nums">
+                Showing {items.length} of {summary.totalCount}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck size={12} className="text-emerald-500" />
+                <span>Private · Encrypted</span>
+              </span>
+            </div>
+          </>
+        )}
+      </div>
 
       {uploadOpen && (
         <Modal title="Upload Document" onClose={resetUpload}>
