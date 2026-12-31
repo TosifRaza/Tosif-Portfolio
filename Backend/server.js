@@ -39,6 +39,7 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import insightRoutes from './routes/insightRoutes.js';
 import habitRoutes from './routes/habitRoutes.js';
 import journalRoutes from './routes/journalRoutes.js';
+import documentRoutes from './routes/documentRoutes.js';
 import contentRoutes from './routes/contentRoutes.js';
 import experienceRoutes from './routes/experienceRoutes.js';
 import productRoutes from './routes/productRoutes.js';
@@ -162,6 +163,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/insights', insightRoutes);
 app.use('/api/habits', habitRoutes);
 app.use('/api/journal', journalRoutes);
+app.use('/api/documents', documentRoutes);
 
 // ── 404 + error handling ────────────────────────────────────
 app.use('/api', (req, res) => res.status(404).json({ message: `API route not found: ${req.method} ${req.originalUrl}` }));

@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Routes, Route, NavLink, Navigate, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Target, ListChecks, NotebookPen, Clock3, GraduationCap,
-  Cpu, BarChart3, History, Rocket, Trophy, Bot, Settings as SettingsIcon, Zap, LogOut, ArrowLeft, Menu,
+  Cpu, BarChart3, History, Rocket, Trophy, FolderOpen, Bot, Settings as SettingsIcon, Zap, LogOut, ArrowLeft, Menu,
 } from 'lucide-react';
 import { getToken, getUser, clearSession } from './osAuth.js';
 import { OSTimerProvider } from './context/OSTimerContext.jsx';
@@ -19,6 +19,7 @@ const Analytics = lazy(() => import('./pages/Analytics.jsx'));
 const TimelineOS = lazy(() => import('./pages/TimelineOS.jsx'));
 const FounderLab = lazy(() => import('./pages/FounderLab.jsx'));
 const AchievementsOS = lazy(() => import('./pages/AchievementsOS.jsx'));
+const DocumentsOS = lazy(() => import('./pages/DocumentsOS.jsx'));
 const PersonalAI = lazy(() => import('./pages/PersonalAI.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 
@@ -34,6 +35,7 @@ const NAV = [
   { to: '/os/timeline', label: 'Timeline', icon: History },
   { to: '/os/founder-lab', label: 'Founder Lab', icon: Rocket },
   { to: '/os/achievements', label: 'Achievements', icon: Trophy },
+  { to: '/os/documents', label: 'Documents', icon: FolderOpen },
   { to: '/os/ai', label: 'Personal AI', icon: Bot },
   { to: '/os/settings', label: 'Settings', icon: SettingsIcon },
 ];
@@ -213,6 +215,7 @@ function OSRoutes() {
       <Route path="timeline" element={<TimelineOS />} />
       <Route path="founder-lab" element={<FounderLab />} />
       <Route path="achievements" element={<AchievementsOS />} />
+      <Route path="documents" element={<DocumentsOS />} />
       <Route path="ai" element={<PersonalAI />} />
       <Route path="settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/os" replace />} />
